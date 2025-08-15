@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Befaring – Prototype</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <meta name="theme-color" content="#0ea5e9" />
+  <style>
+    html, body { height: 100%; background:#0b1020; }
+    .glass { background: rgba(17, 24, 39, 0.6); backdrop-filter: blur(8px); }
+    .floating-panel { position: fixed; right: 1rem; bottom: 1rem; z-index: 50; }
+    .chip { border: 1px dashed rgba(255,255,255,0.25); }
+    .scroll-snap-x { scroll-snap-type: x mandatory; }
+    .snap { scroll-snap-align: start; }
+  </style>
+</head>
+<body class="text-gray-100">
+  <!-- App Shell -->
+  <div id="app" class="min-h-full flex flex-col">
+    <!-- Header -->
+    <header class="glass border-b border-slate-800 sticky top-0 z-40">
+      <div class="max-w-3xl mx-auto px-4 py-3 flex items-center gap-3">
+        <button id="backBtn" class="hidden p-2 rounded-2xl hover:bg-white/5" aria-label="Tilbake">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-6 h-6"><path fill-rule="evenodd" d="M10.03 3.97a.75.75 0 0 1 0 1.06L4.06 11l5.97 5.97a.75.75 0 1 1-1.06 1.06l-6.5-6.5a.75.75 0 0 1 0-1.06l6.5-6.5a.75.75 0 0 1 1.06 0Z" clip-rule="evenodd"/><path fill-rule="evenodd" d="M3.75 11a.75.75 0 0 1 .75-.75h15a.75.75 0 0 1 0 1.5h-15A.75.75 0 0 1 3.75 11Z" clip-rule="evenodd"/></svg>
+        </button>
+        <h1 id="title" class="text-lg font-semibold">Befaring</h1>
+        <div class="ml-auto text-xs opacity-75" id="statusText">Offline-prototype</div>
+      </div>
+    </header>
+
+    <!-- Content container -->
+    <main class="max-w-3xl w-full mx-auto px-4 py-4 flex-1">
+      <!-- Views -->
+      
+      <!-- Dashboard -->
+      <section id="view-dashboard" class="space-y-4">
+        <div class="glass rounded-2xl p-5 shadow-xl border border-slate-800">
+          <h2 class="text-xl font-semibold mb-2">Velkommen 👋</h2>
+          <p class="text-sm text-slate-300">Mobilvennlig webapp for befaring. Start nytt oppdrag, fortsett pågående eller se historikk.</p>
+          <div class="grid grid-cols-2 gap-3 mt-4">
+            <button class="action btn-primary" data-target="view-new" id="startNewBtn">Opprett nytt oppdrag</button>
+            <button class="action btn-secondary" data-target="view-ongoing">Pågående</button>
+            <button class="action btn-secondary col-span-2" data-target="view-history">Historikk</button>
+          </div>
+        </div>
+
+        <div class="glass rounded-2xl p-5 border border-slate-800">
+          <h3 class="font-medium mb-2">Hurtigtilgang</h3>
+          <div class="flex flex-wrap gap-2">
+            <span class="chip text-xs px-3 py-1 rounded-full">GPS</span>
+            <span class="chip text-xs px-3 py-1 rounded-full">Bilder</span>
+            <span class="chip text-xs px-3 py-1 rounded-full">Sjekkliste</span>
+            <span class="chip text-xs px-3 py-1 rounded-full">Gruppering</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- New Assignment -->
+      <section id="view-new" class="hidden space-y-4">
+        <div class="glass rounded-2xl p-5 border border-slate-800 space-y-4">
+          <h2 class="text-lg font-semibold">Opprett nytt oppdrag</h2>
+          <form id="newAssignmentForm" class="space-y-3">
+            <div>
+              <label class="text-sm">Kundenavn / Sted</label>
+              <input id="inpClient" class="input" placeholder="Eks. ACME AS – Lager 3" required />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="text-sm">Dato</label>
+                <input id="inpDate" class="input" type="date" />
+              </div>
+              <div>
+                <label class="text-sm">Oppdrags-ID</label>
+                <input id="inpId" class="input" readonly />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="text-sm">Breddegrad</label>
+                <input id="lat" class="input" readonly />
+              </div>
+              <div>
+                <label class="text-sm">Lengdegrad</label>
+                <input id="lon" class="input" readonly />
+              </div>
+            </div>
+            <div>
+              <label class="text-sm">Adresse (auto hvis mulig)</label>
+              <input id="address" class="input" placeholder="Hentes fra geolokasjon…" />
+            </div>
+          </form>
+
+          <div class="flex gap-2">
+            <button id="btnLocate" class="btn-secondary">Hent posisjon</button>
+            <button id="btnReverse" class="btn-secondary">Prøv å hente adresse</button>
+          </div>
+        </div>
+
+        <!-- Buildings -->
+        <div class="glass rounded-2xl p-5 border border-slate-800 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-medium">Bygg som skal undersøkes</h3>
+            <button id="btnAddBuilding" class="btn-secondary">Legg til bygg</button>
+          </div>
+          <ul id="buildingList" class="space-y-2"></ul>
+        </div>
+
+        <!-- Photos -->
+        <div class="glass rounded-2xl p-5 border border-slate-800 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-medium">Bilder</h3>
+            <label class="btn-primary cursor-pointer">
+              <input id="photoInput" type="file" accept="image/*" capture="environment" class="hidden" />
+              Ta bilde
+            </label>
+          </div>
+
+          <div id="photoGroups" class="space-y-4"></div>
+        </div>
+
+        <div class="flex gap-2">
+          <button id="btnSaveAssignment" class="btn-primary">Lagre oppdrag</button>
+          <button class="btn-secondary action" data-target="view-dashboard">Avbryt</button>
+        </div>
+      </section>
+
+      <!-- Ongoing -->
+      <section id="view-ongoing" class="hidden space-y-3">
+        <div class="glass rounded-2xl p-5 border border-slate-800">
+          <h2 class="text-lg font-semibold mb-2">Pågående oppdrag</h2>
+          <ul id="ongoingList" class="divide-y divide-white/10"></ul>
+        </div>
+      </section>
+
+      <!-- History -->
+      <section id="view-history" class="hidden space-y-3">
+        <div class="glass rounded-2xl p-5 border border-slate-800">
+          <h2 class="text-lg font-semibold mb-2">Historikk</h2>
+          <ul id="historyList" class="divide-y divide-white/10"></ul>
+        </div>
+        <div class="flex gap-2">
+          <button id="btnExport" class="btn-secondary">Eksporter JSON</button>
+          <a id="downloadLink" class="text-xs underline hidden">Last ned</a>
+        </div>
+      </section>
+    </main>
+
+    <!-- Floating Checklist -->
+    <div class="floating-panel">
+      <button id="toggleChecklist" class="rounded-2xl px-4 py-2 bg-sky-600 hover:bg-sky-500 shadow-lg">Sjekkliste</button>
+      <div id="checklist" class="hidden mt-2 glass rounded-2xl p-4 w-[22rem] border border-slate-800">
+        <div class="flex items-center justify-between">
+          <h3 class="font-medium">Kritiske punkter</h3>
+          <button id="closeChecklist" class="p-1 rounded-xl hover:bg-white/5" aria-label="Lukk">✕</button>
+        </div>
+        <form id="checklistForm" class="space-y-3 mt-3 text-sm">
+          <!-- Items inserted by JS -->
+        </form>
+      </div>
+    </div>
+
+    <!-- Bottom Nav (mobile) -->
+    <nav class="glass border-t border-slate-800 sticky bottom-0 z-40">
+      <div class="max-w-3xl mx-auto px-4 py-2 flex items-center justify-around text-xs">
+        <button class="tab" data-target="view-dashboard">Hjem</button>
+        <button class="tab" data-target="view-new">Nytt</button>
+        <button class="tab" data-target="view-ongoing">Pågående</button>
+        <button class="tab" data-target="view-history">Historikk</button>
+      </div>
+    </nav>
+  </div>
+
+  <template id="tpl-building-item">
+    <li class="glass rounded-xl p-3 border border-slate-800 flex items-center gap-3">
+      <input type="checkbox" class="accent-sky-500 building-select" />
+      <input class="input flex-1" placeholder="Byggnavn / ID" />
+      <button class="p-2 rounded-xl hover:bg-white/5 remove-building" aria-label="Fjern">🗑️</button>
+    </li>
+  </template>
+
+  <template id="tpl-photo-card">
+    <div class="glass rounded-2xl p-3 border border-slate-800">
+      <img class="w-full h-48 object-cover rounded-xl" />
+      <div class="mt-2 grid grid-cols-1 gap-2">
+        <input class="input title" placeholder="Foreslått tittel…" />
+        <textarea class="input note" rows="2" placeholder="Notat (valgfritt)"></textarea>
+        <div class="text-[11px] opacity-70 meta"></div>
+        <div class="flex gap-2">
+          <button class="btn-secondary suggest-title">Foreslå tittel</button>
+          <button class="btn-secondary remove-photo">Fjern</button>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <script>
+    // --- UI helpers ---
+    const $ = (sel, el=document) => el.querySelector(sel);
+    const $$ = (sel, el=document) => Array.from(el.querySelectorAll(sel));
+
+    // Tailwind component classes
+    const injectStyles = () => {
+      const style = document.createElement('style');
+      style.textContent = `
+        .btn-primary{ @apply bg-sky-600 rounded-2xl px-4 py-2 text-white hover:bg-sky-500 shadow active:scale-[.99]; }
+        .btn-secondary{ @apply bg-white/5 rounded-2xl px-4 py-2 hover:bg-white/10 border border-white/10; }
+        .input{ @apply w-full bg-white/5 rounded-2xl px-3 py-2 border border-white/10 outline-none focus:border-sky-500; }
+        .action{ @apply text-left; }
+        .tab{ @apply px-3 py-2 rounded-xl hover:bg-white/5; }
+        label { @apply block text-xs mb-1 opacity-80; }
+      `;
+      document.head.appendChild(style);
+    };
+    injectStyles();
+
+    // --- State ---
+    const DB = {
+      assignments: JSON.parse(localStorage.getItem('assignments')||'[]'),
+      save(){ localStorage.setItem('assignments', JSON.stringify(this.assignments)); }
+    };
+
+    const uuid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
+
+    // Haversine distance in meters
+    function distanceMeters(a, b){
+      const R = 6371000; // m
+      const dLat = (b.lat-a.lat) * Math.PI/180;
+      const dLon = (b.lon-a.lon) * Math.PI/180;
+      const lat1 = a.lat*Math.PI/180;
+      const lat2 = b.lat*Math.PI/180;
+      const x = Math.sin(dLat/2)**2 + Math.cos(lat1)*Math.cos(lat2)*Math.sin(dLon/2)**2;
+      const d = 2*R*Math.asin(Math.sqrt(x));
+      return d;
+    }
+
+    // --- Router / Views ---
+    const views = ['view-dashboard','view-new','view-ongoing','view-history'];
+    function show(id){
+      views.forEach(v=>{
+        const node = document.getElementById(v);
+        if(!node) return;
+        node.classList.toggle('hidden', v!==id);
+      });
+      $('#backBtn').classList.toggle('hidden', id==='view-dashboard');
+      const t = {
+        'view-dashboard':'Befaring',
+        'view-new':'Nytt oppdrag',
+        'view-ongoing':'Pågående',
+        'view-history':'Historikk'
+      }[id] || 'Befaring';
+      $('#title').textContent = t;
+      window.scrollTo({top:0, behavior:'smooth'});
+    }
+
+    $$('.action').forEach(btn=>btn.addEventListener('click', e=>{
+      show(btn.dataset.target);
+    }));
+    $$('.tab').forEach(btn=>btn.addEventListener('click', ()=>show(btn.dataset.target)));
+    $('#backBtn').addEventListener('click', ()=>show('view-dashboard'));
+
+    // --- Checklist ---
+    const defaultChecklist = [
+      { id:'brann', text:'Brannslukkingsutstyr tilgjengelig og merket?', type:'yn' },
+      { id:'rømningsvei', text:'Rømningsveier frie for hinder?', type:'yn' },
+      { id:'el', text:'Synlige skader på elektriske installasjoner?', type:'yn' },
+      { id:'vann', text:'Tegn til lekkasje/vannskader?', type:'yn' },
+      { id:'lås', text:'Alle dører/vinduer kan låses forsvarlig?', type:'yn' },
+      { id:'tak', text:'Skader på tak/overbygg?', type:'yn' },
+      { id:'orden', text:'Generell orden/renhold tilfredsstillende?', type:'yn' },
+    ];
+
+    function renderChecklist(values={}){
+      const form = $('#checklistForm');
+      form.innerHTML = '';
+      defaultChecklist.forEach(item=>{
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-2';
+        row.innerHTML = `
+          <div class="flex-1">${item.text}</div>
+          <div class="flex items-center gap-2">
+            <label class="flex items-center gap-1"><input type="radio" name="${item.id}" value="Ja" ${values[item.id]==='Ja'?'checked':''}/> <span>Ja</span></label>
+            <label class="flex items-center gap-1"><input type="radio" name="${item.id}" value="Nei" ${values[item.id]==='Nei'?'checked':''}/> <span>Nei</span></label>
+            <label class="flex items-center gap-1"><input type="radio" name="${item.id}" value="N/A" ${!values[item.id]||values[item.id]==='N/A'?'checked':''}/> <span>N/A</span></label>
+          </div>`;
+        form.appendChild(row);
+      });
+      form.addEventListener('change', () => {
+        if(current){ current.checklist = formToObject(new FormData(form)); persistCurrent(); }
+      }, { once: true });
+    }
+
+    $('#toggleChecklist').addEventListener('click', ()=>$('#checklist').classList.toggle('hidden'));
+    $('#closeChecklist').addEventListener('click', ()=>$('#checklist').classList.add('hidden'));
+
+    // --- New Assignment Logic ---
+    const form = $('#newAssignmentForm');
+    const idInput = $('#inpId');
+    const dateInput = $('#inpDate');
+    const latInput = $('#lat');
+    const lonInput = $('#lon');
+    const addrInput = $('#address');
+
+    let current = null; // current assignment in-memory
+
+    function startNew(){
+      const id = 'OPP-' + new Date().toISOString().slice(0,10).replaceAll('-','') + '-' + (Math.floor(Math.random()*900)+100);
+      idInput.value = id;
+      dateInput.valueAsDate = new Date();
+      $('#inpClient').value = '';
+      latInput.value = '';
+      lonInput.value = '';
+      addrInput.value = '';
+      $('#buildingList').innerHTML = '';
+      $('#photoGroups').innerHTML = '';
+      current = { id, date: new Date().toISOString(), client:'', lat:null, lon:null, address:'', buildings:[], photos:[], groups:[], checklist:{} };
+      renderChecklist(current.checklist);
+      show('view-new');
+    }
+
+    $('#startNewBtn').addEventListener('click', startNew);
+
+    function formToObject(fd){
+      const o = {}; for (const [k,v] of fd.entries()) o[k]=v; return o;
+    }
+
+    $('#btnLocate').addEventListener('click', async ()=>{
+      try{
+        const pos = await new Promise((res, rej)=>navigator.geolocation.getCurrentPosition(res, rej, { enableHighAccuracy:true, timeout:10000 }));
+        const { latitude, longitude } = pos.coords;
+        latInput.value = latitude.toFixed(6);
+        lonInput.value = longitude.toFixed(6);
+        if(current){ current.lat = latitude; current.lon = longitude; persistCurrent(); }
+      }catch(err){ alert('Kunne ikke hente posisjon: '+ err.message); }
+    });
+
+    $('#btnReverse').addEventListener('click', async ()=>{
+      if(!latInput.value || !lonInput.value){ alert('Hent posisjon først.'); return; }
+      const lat = latInput.value, lon = lonInput.value;
+      // Best effort: OpenStreetMap Nominatim (kan feile pga. CORS i noen miljøer)
+      try{
+        const resp = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}`);
+        const data = await resp.json();
+        addrInput.value = data.display_name || '';
+        if(current){ current.address = addrInput.value; persistCurrent(); }
+      }catch(e){
+        alert('Klarte ikke hente adresse automatisk. Du kan fylle inn manuelt.');
+      }
+    });
+
+    // Buildings
+    function addBuilding(name=''){
+      const tpl = document.getElementById('tpl-building-item');
+      const li = tpl.content.firstElementChild.cloneNode(true);
+      const cb = $('.building-select', li);
+      const input = $('input.input', li);
+      input.value = name;
+      $('#buildingList').appendChild(li);
+      input.addEventListener('input', ()=>persistBuildings());
+      cb.addEventListener('change', ()=>persistBuildings());
+      $('.remove-building', li).addEventListener('click', ()=>{ li.remove(); persistBuildings(); });
+    }
+    function persistBuildings(){
+      const items = $$('#buildingList > li').map(li=>({
+        name: $('input.input', li).value.trim(),
+        selected: $('.building-select', li).checked
+      })).filter(b=>b.name);
+      if(current){ current.buildings = items; persistCurrent(); }
+    }
+    $('#btnAddBuilding').addEventListener('click', ()=>addBuilding());
+
+    // Photos & grouping
+    const radiusMeters = 3.1623; // ~ sqrt(10 m^2)
+
+    $('#photoInput').addEventListener('change', async (e)=>{
+      const file = e.target.files[0];
+      if(!file) return;
+
+      // Try to capture current GPS when photo is taken/uploaded
+      let coords = { lat: current?.lat || null, lon: current?.lon || null };
+      try{
+        const pos = await new Promise((res, rej)=>navigator.geolocation.getCurrentPosition(res, rej, { enableHighAccuracy:true, timeout:8000 }));
+        coords = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+      }catch{}
+
+      const url = URL.createObjectURL(file);
+      const photo = { id: uuid(), url, ts: Date.now(), ...coords, title:'', note:'', groupId:null };
+      assignToGroup(photo);
+      current.photos.push(photo);
+      renderGroups();
+      persistCurrent();
+      e.target.value = '';
+    });
+
+    function assignToGroup(photo){
+      // Find existing group within radius of photo location
+      if(!current) return;
+      if(photo.lat==null || photo.lon==null){
+        // No GPS => own group
+        const g = { id: uuid(), centroid:{lat:null, lon:null}, photoIds:[] };
+        current.groups.push(g); photo.groupId = g.id; g.photoIds.push(photo.id); return;
+      }
+      let best = null; let bestD = Infinity;
+      for(const g of current.groups){
+        if(g.centroid.lat==null) continue;
+        const d = distanceMeters({lat:photo.lat,lon:photo.lon}, g.centroid);
+        if(d < bestD){ bestD = d; best = g; }
+      }
+      if(best && bestD <= radiusMeters){
+        photo.groupId = best.id; best.photoIds.push(photo.id);
+        // Update centroid
+        const pts = best.photoIds.map(id=> current.photos.find(p=>p.id===id)).filter(Boolean).concat([photo]);
+        const avg = pts.reduce((a,p)=>({ lat:a.lat+(p.lat||0), lon:a.lon+(p.lon||0) }), {lat:0,lon:0});
+        best.centroid.lat = avg.lat/pts.length; best.centroid.lon = avg.lon/pts.length;
+      } else {
+        const g = { id: uuid(), centroid:{lat:photo.lat, lon:photo.lon}, photoIds:[photo.id] };
+        current.groups.push(g); photo.groupId = g.id;
+      }
+    }
+
+    function renderGroups(){
+      const wrap = $('#photoGroups');
+      wrap.innerHTML='';
+      const groups = current.groups.map(g=>({ ...g, photos: g.photoIds.map(id=> current.photos.find(p=>p.id===id)).filter(Boolean) }));
+      groups.forEach(g=>{
+        const box = document.createElement('div');
+        box.className = 'space-y-2';
+        const title = document.createElement('div');
+        const label = g.centroid.lat!=null ? `Gruppe – ~${g.photos.length} bilde(r) @ ${g.centroid.lat.toFixed(5)}, ${g.centroid.lon.toFixed(5)}` : `Gruppe uten GPS – ${g.photos.length} bilde(r)`;
+        title.className = 'text-sm opacity-80';
+        title.textContent = label;
+        box.appendChild(title);
+
+        const scroller = document.createElement('div');
+        scroller.className = 'flex gap-3 overflow-x-auto scroll-snap-x';
+
+        g.photos.forEach(p=>{
+          const card = document.getElementById('tpl-photo-card').content.firstElementChild.cloneNode(true);
+          $('img', card).src = p.url;
+          $('.title', card).value = p.title || '';
+          $('.note', card).value = p.note || '';
+          $('.meta', card).textContent = new Date(p.ts).toLocaleString() + (p.lat!=null?` – ${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}`:'');
+          $('.suggest-title', card).addEventListener('click', ()=>{
+            const suggestion = suggestTitle(p);
+            $('.title', card).value = suggestion; p.title = suggestion; persistCurrent();
+          });
+          $('.remove-photo', card).addEventListener('click', ()=>{
+            // Remove photo
+            current.photos = current.photos.filter(x=>x.id!==p.id);
+            const g2 = current.groups.find(x=>x.id===p.groupId);
+            if(g2){ g2.photoIds = g2.photoIds.filter(id=>id!==p.id); if(g2.photoIds.length===0){ current.groups = current.groups.filter(x=>x.id!==g2.id); } }
+            renderGroups(); persistCurrent();
+          });
+          $('.title', card).addEventListener('input', (e)=>{ p.title = e.target.value; persistCurrent(); });
+          $('.note', card).addEventListener('input', (e)=>{ p.note = e.target.value; persistCurrent(); });
+          scroller.appendChild(card);
+        });
+
+        box.appendChild(scroller);
+        wrap.appendChild(box);
+      });
+    }
+
+    function suggestTitle(p){
+      // Heuristisk tittel: sted + sjekkliste-funn + klokkeslett
+      const t = new Date(p.ts);
+      const timeStr = t.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+      let where = current.address || (current.lat? `${current.lat.toFixed(5)},${current.lon.toFixed(5)}` : 'Ukjent sted');
+      // Finn mulige negative svar i sjekklisten
+      const negatives = Object.entries(current.checklist||{}).filter(([k,v])=>v==='Nei').map(([k])=>k).slice(0,2);
+      const negLabel = negatives.length? ` – obs: ${negatives.join(', ')}`:'';
+      return `Foto ${timeStr} – ${where}${negLabel}`;
+    }
+
+    // Save assignment
+    $('#btnSaveAssignment').addEventListener('click', ()=>{
+      const client = $('#inpClient').value.trim();
+      if(!client){ alert('Fyll inn kundenavn/sted.'); return; }
+      current.client = client;
+      current.date = dateInput.value ? new Date(dateInput.value).toISOString() : new Date().toISOString();
+      current.address = addrInput.value.trim();
+      const existingIdx = DB.assignments.findIndex(a=>a.id===current.id);
+      if(existingIdx>=0) DB.assignments[existingIdx]=current; else DB.assignments.unshift(current);
+      DB.save();
+      alert('Oppdrag lagret.');
+      renderLists();
+      show('view-ongoing');
+    });
+
+    function persistCurrent(){ if(!current) return; $('#statusText').textContent='Lagrer…'; setTimeout(()=>{$('#statusText').textContent='Lagret lokalt';}, 300); }
+
+    // Lists
+    function renderLists(){
+      const ongoing = $('#ongoingList');
+      const history = $('#historyList');
+      ongoing.innerHTML = '';
+      history.innerHTML = '';
+      DB.assignments.forEach(a=>{
+        const li = document.createElement('li');
+        li.className='py-3 flex items-start gap-3';
+        li.innerHTML = `
+          <div class="flex-1">
+            <div class="font-medium">${a.client || 'Uten navn'} <span class="opacity-60 text-xs">(${a.id})</span></div>
+            <div class="text-xs opacity-70">${new Date(a.date).toLocaleString()} ${a.address? '– '+a.address:''}</div>
+            <div class="text-xs opacity-70">Bygg: ${(a.buildings||[]).filter(b=>b.selected).map(b=>b.name).join(', ') || 'ikke valgt'}</div>
+            <div class="text-xs opacity-70">Bilder: ${(a.photos||[]).length}</div>
+          </div>
+          <div class="flex flex-col gap-2">
+            <button class="btn-secondary open">Åpne</button>
+            <button class="btn-secondary export">Eksporter</button>
+          </div>`;
+        $('button.open', li).addEventListener('click', ()=>{
+          current = JSON.parse(JSON.stringify(a));
+          // hydrate UI
+          idInput.value = current.id;
+          dateInput.value = new Date(current.date).toISOString().slice(0,10);
+          $('#inpClient').value = current.client;
+          latInput.value = current.lat? current.lat.toFixed(6):'';
+          lonInput.value = current.lon? current.lon.toFixed(6):'';
+          addrInput.value = current.address||'';
+          $('#buildingList').innerHTML='';
+          (current.buildings||[]).forEach(b=>{ addBuilding(b.name); const liLast = $('#buildingList > li:last-child'); $('.building-select', liLast).checked = !!b.selected; });
+          renderGroups();
+          renderChecklist(current.checklist||{});
+          show('view-new');
+        });
+        $('button.export', li).addEventListener('click', ()=>exportAssignment(a));
+        (a.photos?.length? history : ongoing).appendChild(li);
+      });
+    }
+
+    // Export JSON
+    function exportAssignment(a){
+      const blob = new Blob([JSON.stringify(a, null, 2)], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url; link.download = `${a.id}.json`;
+      document.body.appendChild(link); link.click(); link.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    $('#btnExport').addEventListener('click', ()=>{
+      const blob = new Blob([JSON.stringify(DB.assignments, null, 2)], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const link = $('#downloadLink');
+      link.href = url; link.download = `befaring_export_${new Date().toISOString().slice(0,10)}.json`;
+      link.classList.remove('hidden'); link.textContent = 'Last ned eksport';
+    });
+
+    // Init
+    renderLists();
+
+    // Auto start new for first-time users
+    if(DB.assignments.length===0){ startNew(); }
+
+  </script>
+</body>
+</html>
